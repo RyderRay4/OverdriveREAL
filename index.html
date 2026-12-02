@@ -1,5 +1,549 @@
-<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name=apple-mobile-web-app-capable content=yes><title>Overdrive</title><style>*{box-sizing:border-box;touch-action:none}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#101b20;color:white;font:15px system-ui}canvas{width:100%;height:100%;display:block}#hud{position:absolute;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;pointer-events:none;text-shadow:0 2px 4px black}#buttons{position:absolute;right:18px;bottom:calc(35px + env(safe-area-inset-bottom));display:grid;gap:9px}button,select,input,textarea{font:inherit}button{background:#203b40;color:white;border:1px solid #91b5ad;border-radius:12px;padding:12px}#joy{position:absolute;width:96px;height:96px;border:2px solid #ffffff66;background:#102b3966;border-radius:50%;pointer-events:none;display:none}#knob{position:absolute;width:42px;height:42px;left:25px;top:25px;background:#c9e7e6aa;border-radius:50%}#panel{position:absolute;inset:0;background:#102026ed;display:grid;place-items:center;padding:24px;overflow:auto;touch-action:pan-y}#content{width:min(100%,480px);max-height:85dvh;overflow:auto;touch-action:pan-y}#content button{margin:4px}textarea{width:100%;height:100px;touch-action:auto}input{touch-action:auto}</style></head><body><canvas id=c></canvas><div id=hud></div><div id=joy><div id=knob></div></div><div id=buttons><button id=act>Interact</button><button id=dash>Dash</button><button id=menu>Menu</button></div><div id=panel><div id=content></div></div><script>
-const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('webgl',{alpha:false});const key='overdrive-valley062',fresh=()=>({gold:0,quest:0,power:0,armor:0,speed:0,clears:0,level:1,gear:[],equipped:{},quests:{},hero:0,chests:{},wins:{},visited:[]});let S=fresh();try{S=Object.assign(S,JSON.parse(localStorage.getItem(key)||'{}'))}catch{};function save(){try{localStorage.setItem(key,JSON.stringify(S))}catch{}}let p={x:0,z:3},cam={...p},v={x:0,z:0},input={x:0,y:0},area=-1,room=1,hp=7,xp=0,runGold=0,enemies=[],bolts=[],boost=0,rapid=0,shield=0,haste=0,spirit=0,paused=true,last=0,shot=0,hit=0,dash=0,zoom=15;const heroes=['Vanguard','Arcanist','Ranger','Summoner'],colors=[[.35,.75,.85],[.7,.45,.95],[.4,.8,.4],[.9,.65,.35]],zones=[['Crystal Cavern',11,-13],['Ember Hollow',28,3],['Frost Sanctum',-26,-17],['Verdant Ruins',-12,24],['Hollow Arena',-12,-9],['Sunstone Arena',27,18]],npcs=[['Elder Rowan',0,-2,0],['Merchant Mira',-5,1,-1],['Scout Finn',5,-2,1],['Archivist Elara',-19,-11,2],['Keeper Moss',-8,19,3],['Captain Vale',-9,-6,4],['Sage Sol',22,15,5],['Artisan Pip',3,6,6],['Traveler Nia',14,4,7],['Innkeeper Fern',1,-7,-2]],quests=['The Crystal Mystery','A Light in the Hollow','Frozen Secrets','Roots of the Valley','Trial of Courage','Sunstone Trial','A Collector’s Request','Across the Valley'],rewards=[80,95,110,100,75,120,60,90],chests=[['supply',1,9],['east',18,-12],['west',-23,13],['north',30,-16]],rarities=['Common','Uncommon','Rare','Epic','Legendary'],items=['Arcane Focus','Guardian Cloak','Wind Boots','Spirit Ring','Crystal Amulet'];let settings={position:35,sensitivity:100,travel:30};try{Object.assign(settings,JSON.parse(localStorage.getItem('overdrive-controls062')||'{}'))}catch{};const maxhp=()=>7+S.armor+(S.hero===0?2:0)+gearBonus(1),gearBonus=i=>S.equipped[i]===undefined?0:Math.floor(S.equipped[i]/5)+1;hp=maxhp();function show(html){paused=true;reset();$('content').innerHTML=html;$('panel').style.display='grid'}function closePanel(){paused=false;$('panel').style.display='none'}function btn(t,fn){return `<button onclick="${fn}">${t}</button>`}function main(){show('<h1>OVERDRIVE</h1><p>Alpha 0.6.2 · Forgotten Valley</p>'+btn('Play / Resume','closePanel()')+btn('Journal','journal()')+btn('Equipment','gear()')+btn('Classes','classes()')+btn('Upgrades','shop()')+btn('Controls & saves','controls()')+btn('Map','map()'))}function journal(){show('<h2>Quest journal</h2>'+quests.map((q,i)=>`<p>${q} — ${['Not started','Active','Return to NPC','Complete'][i===0?S.quest:S.quests[i]||0]}</p>`).join('')+btn('Back','main()'))}function gear(){show('<h2>Equipment</h2>'+S.gear.map(i=>btn(rarities[Math.floor(i/5)]+' '+items[i%5]+(S.equipped[i%5]===i?' ✓':''),`equip(${i})`)).join('')+btn('Back','main()'))}function equip(i){S.equipped[i%5]=i;save();gear()}function classes(){show('<h2>Classes</h2>'+heroes.map((h,i)=>btn(h+(S.hero===i?' ✓':S.level<i+1?' · Level '+(i+1):''),`chooseHero(${i})`)).join('')+btn('Back','main()'))}function chooseHero(i){if(S.level>=i+1){S.hero=i;hp=maxhp();save()}classes()}function shop(){show('<h2>Permanent upgrades</h2><p>Gold: '+S.gold+'</p>'+['power','armor','speed'].map(k=>btn(k+' '+S[k]+'/5 · '+(30+25*S[k])+' gold',`buy('${k}')`)).join('')+btn('Back','main()'))}function buy(k){let cost=30+25*S[k];if(S[k]<5&&S.gold>=cost){S.gold-=cost;S[k]++;save()}shop()}function controls(){show('<h2>Controls & saves</h2><p>Drag anywhere in the lower middle of the screen. Avoid the outer edges.</p>'+['position','sensitivity','travel'].map((k,i)=>`<p>${k}: <input type=range min=${[25,60,18][i]} max=${[65,150,45][i]} value=${settings[k]} oninput="settings.${k}=+this.value;localStorage.setItem('overdrive-controls062',JSON.stringify(settings))"></p>`).join('')+'<p>Save transfer: copy this text to back up your progress, or paste an earlier compatible save.</p><textarea id=transfer>'+JSON.stringify(S)+'</textarea>'+btn('Import save','importSave()')+btn('Back','main()'))}function importSave(){try{let a=JSON.parse($('transfer').value);if(!Number.isFinite(a.gold)||!Number.isFinite(a.level)||a.gold<0||a.level<1)throw 0;S=Object.assign(fresh(),a);save();hp=maxhp();main()}catch{alert('Invalid save')}}function map(){show('<h2>World map</h2><p>Oakhaven: 0, 0 · Frostwood: west · Sunstone Highlands: east</p>'+zones.map(z=>`<p>${z[0]}: ${z[1]}, ${z[2]}</p>`).join('')+btn('Back','main()'))}
-let pointer=null,origin={x:0,y:0};function reset(){pointer=null;input.x=input.y=0;$('joy').style.display='none'}function drag(e){let x=e.clientX-origin.x,y=e.clientY-origin.y,r=Math.hypot(x,y),m=Math.min(1,Math.max(0,(r-3)/(settings.travel-3)));input.x=r?x/r*m:0;input.y=r?y/r*m:0;$('knob').style.transform=`translate(${input.x*settings.travel}px,${input.y*settings.travel}px)`}c.onpointerdown=e=>{if(paused||pointer!==null||e.clientX<24||e.clientX>innerWidth-24)return;pointer=e.pointerId;c.setPointerCapture(pointer);origin={x:e.clientX,y:e.clientY};$('joy').style.cssText=`display:block;left:${origin.x-48}px;top:${origin.y-48}px`;drag(e)};c.onpointermove=e=>{if(e.pointerId===pointer)drag(e)};c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(e.pointerId===pointer)reset()};window.addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);$('menu').onclick=main;$('dash').onclick=()=>dash=.25;$('act').onclick=interact;function dist(o){return Math.hypot(p.x-o[1],p.z-o[2])}function interact(){if(area>=0){if(!enemies.length)nextRoom();return}let a=[...npcs,...zones,...chests].sort((a,b)=>dist(a)-dist(b))[0];if(dist(a)>3)return;if(zones.includes(a)){area=zones.indexOf(a);room=1;runGold=xp=boost=rapid=shield=haste=spirit=0;hp=maxhp();spawn();return}if(chests.includes(a)){if(!S.chests[a[0]]){S.chests[a[0]]=true;S.gold+=25;loot();save()}return}let i=a[3];if(i===-1){shop();return}if(i===-2){hp=maxhp();return}let q=i===0?S.quest:S.quests[i]||0,done=i<6?!!S.wins[i]:i===6?S.gear.length>=3:S.visited.length>=3;if(q===0)q=1;if(q===1&&done)q=2;if(q===2){q=3;S.gold+=rewards[i]}if(i===0)S.quest=q;else S.quests[i]=q;save();show(`<h2>${a[0]}</h2><p>${quests[i]}</p><p>${q===3?'Thank you, adventurer.':i<6?'Complete '+zones[i][0]+' and return.':i===6?'Collect three equipment items.':'Visit all three regions.'}</p>`+btn('Continue','closePanel()'))}function loot(){let i=Math.floor(Math.random()*25);if(!S.gear.includes(i))S.gear.push(i)}function spawn(){p={x:0,z:5};cam={...p};enemies=Array.from({length:room===3?1:4+room},(_,i)=>({x:Math.sin(i*2.4)*5,z:-3+Math.cos(i*2.4)*4,hp:room===3?22+area*3:4+area,kind:(i+area)%8,boss:room===3}));bolts=[]}function nextRoom(){if(room<3){room++;spawn()}else{S.gold+=runGold+40;S.clears++;S.level++;S.wins[area]=(S.wins[area]||0)+1;loot();save();leave('Challenge complete')}}function leave(t){area=-1;p={x:0,z:3};cam={...p};hp=maxhp();show('<h2>'+t+'</h2>'+btn('Return to village','closePanel()'))}function upgrade(){xp-=60;let opts=['Power','Rapid','Heal','Shield','Speed','Spirit'].sort(()=>Math.random()-.5).slice(0,3);show('<h2>Choose an upgrade</h2>'+opts.map(k=>btn(k,`pick('${k}')`)).join(''))}function pick(k){if(k==='Power')boost++;if(k==='Rapid')rapid++;if(k==='Heal')hp=Math.min(maxhp(),hp+3);if(k==='Shield')shield+=2;if(k==='Speed')haste++;if(k==='Spirit')spirit++;closePanel()}
-if(!g){show('<h2>WebGL unavailable</h2><p>Open in Safari on a supported device.</p>');throw Error('WebGL unavailable')}function shader(t,s){let a=g.createShader(t);g.shaderSource(a,s);g.compileShader(a);if(!g.getShaderParameter(a,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(a));return a}let prog=g.createProgram();g.attachShader(prog,shader(g.VERTEX_SHADER,'attribute vec3 a;uniform vec3 pos,scale,cam;uniform vec2 view;varying vec3 w;void main(){w=a*scale+pos;vec3 d=w-cam;float x=(d.x-d.z)*.7071;float y=d.y*.8165-(d.x+d.z)*.40825;float z=(d.x+d.z+d.y)*.57735;gl_Position=vec4(x/view.x,y/view.y,-z/100.0,1.0);}'));g.attachShader(prog,shader(g.FRAGMENT_SHADER,'precision mediump float;uniform vec3 color;varying vec3 w;void main(){float grain=fract(sin(dot(floor(w*14.0),vec3(12.9898,78.233,37.719)))*43758.5453);gl_FragColor=vec4(color*(.88+.12*grain),1.0);}'));g.linkProgram(prog);g.useProgram(prog);g.enable(g.DEPTH_TEST);let loc={};for(let k of ['pos','scale','cam','view','color'])loc[k]=g.getUniformLocation(prog,k);let faces=[[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],[[0,0,1],[0,1,1],[1,1,1],[1,0,1]],[[0,0,0],[0,1,0],[0,1,1],[0,0,1]],[[1,0,0],[1,0,1],[1,1,1],[1,1,0]],[[0,1,0],[1,1,0],[1,1,1],[0,1,1]],[[0,0,0],[0,0,1],[1,0,1],[1,0,0]]];let b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array(faces.flatMap(f=>[0,1,2,0,2,3].flatMap(i=>f[i]))),g.STATIC_DRAW);let at=g.getAttribLocation(prog,'a');g.enableVertexAttribArray(at);g.vertexAttribPointer(at,3,g.FLOAT,false,0,0);function box(x,y,z,sx,sy,sz,col){g.uniform3f(loc.pos,x-sx/2,y,z-sz/2);g.uniform3f(loc.scale,sx,sy,sz);for(let i=0;i<6;i++){let l=[.72,.9,.65,.82,1,.55][i];g.uniform3f(loc.color,...col.map(a=>a*l));g.drawArrays(g.TRIANGLES,i*6,6)}}function person(x,z,col){box(x,0,z,.65,1.1,.45,col);box(x,1.1,z,.48,.48,.48,[.8,.65,.49]);box(x-.18,0,z,.18,.42,.24,[.15,.2,.23]);box(x+.18,0,z,.18,.42,.24,[.15,.2,.23])}let trees=Array.from({length:150},(_,i)=>[Math.sin(i*91.7)*33,Math.cos(i*53.1)*33]).filter(a=>Math.hypot(...a)>9&&![...npcs,...zones,...chests].some(o=>Math.hypot(a[0]-o[1],a[1]-o[2])<3));function draw(){let w=Math.round(c.clientWidth*Math.min(devicePixelRatio,1.5)),h=Math.round(c.clientHeight*Math.min(devicePixelRatio,1.5));if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.clearColor(.15,.24,.27,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.uniform3f(loc.cam,cam.x,0,cam.z);g.uniform2f(loc.view,zoom*w/h,zoom);if(area<0){for(let x=-34;x<34;x+=4)for(let z=-34;z<34;z+=4){if(Math.abs(x-cam.x)>24||Math.abs(z-cam.z)>24)continue;box(x+2,-.25,z+2,4,.25,4,x<-17?[.64,.75,.78]:x>17?[.53,.39,.22]:[.25,.43,.25])}box(0,0,0,3,.04,34,[.55,.48,.34]);box(0,0,0,34,.04,3,[.55,.48,.34]);for(let [x,z] of trees){if(Math.hypot(x-cam.x,z-cam.z)>25)continue;box(x,0,z,.4,2,.4,[.35,.22,.12]);box(x,1.5,z,1.8,1.5,1.8,[.15,.35,.23]);box(x,2.6,z,1.1,1,1.1,[.2,.44,.26])}for(let [x,z] of [[-5,-5],[5,5],[-6,6],[6,-6]]){box(x,0,z,3,2.5,3,[.62,.48,.32]);box(x,2.5,z,3.5,.45,3.5,[.32,.19,.15]);box(x,2.95,z,2.5,.4,2.5,[.32,.19,.15])}for(let n of npcs)person(n[1],n[2],[.8,.66,.3]);for(let z of zones){box(z[1],0,z[2],3,2.6,2,[.28,.3,.34]);box(z[1],0,z[2]+1.03,1.4,2,.1,[.2,.65,.8])}for(let a of chests)if(!S.chests[a[0]])box(a[1],0,a[2],.8,.6,.6,[.8,.55,.15])}else{box(0,-.3,0,19,.3,19,[.28,.29,.35]);for(let i of [-9,9]){box(i,0,0,.6,2,19,[.38,.39,.45]);box(0,0,i,19,2,.6,[.38,.39,.45])}for(let e of enemies)box(e.x,0,e.z,e.boss?1.8:.8,e.boss?2: .8,e.boss?1.8:.8,[.6,.2+e.kind*.06,.45]);for(let b of bolts)box(b.x,.7,b.z,.18,.18,.18,[.4,.9,1])}person(p.x,p.z,colors[S.hero]||colors[0]);}function tick(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;if(!paused){let dx=(input.x+input.y)*.7071,dz=(-input.x+input.y)*.7071,speed=(4.5+S.speed*.5+gearBonus(2)*.25+haste*.5)*settings.sensitivity/100*(dash>0?2.5:1);dash-=dt;v.x+=(dx*speed-v.x)*Math.min(1,dt*12);v.z+=(dz*speed-v.z)*Math.min(1,dt*12);let limit=area<0?33:8;p.x=Math.max(-limit,Math.min(limit,p.x+v.x*dt));p.z=Math.max(-limit,Math.min(limit,p.z+v.z*dt));cam.x+=(p.x-cam.x)*dt*5;cam.z+=(p.z-cam.z)*dt*5;if(area<0){let r=p.x<-17?1:p.x>17?2:0;if(!S.visited.includes(r)){S.visited.push(r);save()}}else{shot-=dt;hit-=dt;for(let e of enemies){let x=p.x-e.x,z=p.z-e.z,d=Math.hypot(x,z);if(d>.7){e.x+=x/d*dt*(1.2+e.kind*.12);e.z+=z/d*dt*(1.2+e.kind*.12)}else if(hit<=0){if(shield>0)shield--;else hp--;hit=.9}}if(shot<=0&&enemies.length){let e=enemies.reduce((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)<Math.hypot(b.x-p.x,b.z-p.z)?a:b);bolts.push({x:p.x,z:p.z,e});shot=Math.max(.2,.75-rapid*.09)}for(let b of bolts){let x=b.e.x-b.x,z=b.e.z-b.z,d=Math.hypot(x,z);if(d<.5){b.e.hp-=2+S.power+boost+gearBonus(0)+spirit;b.dead=true}else{b.x+=x/d*dt*12;b.z+=z/d*dt*12}}bolts=bolts.filter(b=>!b.dead&&b.e.hp>0);for(let e of enemies.filter(e=>e.hp<=0)){xp+=e.boss?60:20;runGold+=e.boss?20:4}enemies=enemies.filter(e=>e.hp>0);if(hp<=0){S.gold+=Math.floor(runGold/2);save();leave('Challenge ended')}else if(xp>=60)upgrade()}}let near=area<0?[...npcs,...zones,...chests].sort((a,b)=>dist(a)-dist(b))[0]:null;$('hud').textContent=`${area<0?p.x<-17?'Frostwood':p.x>17?'Sunstone Highlands':'Forgotten Valley':zones[area][0]+' · Room '+room} | HP ${hp}/${maxhp()} | Gold ${S.gold+runGold} | Lv ${S.level}`;$('act').textContent=area>=0?enemies.length?'Challenge':'Next room':near&&dist(near)<3?near[0]:'Interact';draw();requestAnimationFrame(tick)}main();requestAnimationFrame(tick);
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#071116">
+<title>Overdrive: Alpha 0.7</title>
+<style>
+:root{--safeT:max(12px,env(safe-area-inset-top));--safeB:max(12px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#071116;color:#edf7f4;font:15px/1.25 system-ui,-apple-system,Segoe UI,sans-serif}
+body{touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;background:#071116}
+#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,transparent 35%,rgba(0,0,0,.18) 72%,rgba(0,0,0,.48));}
+#hud{position:fixed;left:12px;right:12px;top:var(--safeT);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;text-shadow:0 2px 6px #000}
+.hudBox{background:rgba(5,15,19,.58);border:1px solid rgba(183,235,222,.18);backdrop-filter:blur(8px);padding:8px 10px;border-radius:13px;box-shadow:0 7px 20px rgba(0,0,0,.18)}
+#areaName{font-weight:800;letter-spacing:.06em;font-size:13px}
+#subHud{font-size:12px;color:#b8d8cf;margin-top:3px}
+#bars{width:min(44vw,190px)}
+.bar{height:8px;background:#061014;border:1px solid #ffffff1a;border-radius:9px;overflow:hidden;margin:3px 0}
+.fill{height:100%;width:100%;transition:width .1s linear}
+#hpFill{background:linear-gradient(90deg,#d84b51,#f08d71)}
+#stFill{background:linear-gradient(90deg,#4aa8d8,#73d5c1)}
+#xpFill{background:linear-gradient(90deg,#9b79e8,#d2adff)}
+#objective{position:fixed;top:calc(var(--safeT) + 72px);left:12px;max-width:72vw;background:rgba(5,15,19,.52);border:1px solid rgba(183,235,222,.14);border-radius:11px;padding:7px 9px;font-size:12px;color:#dcebe7;pointer-events:none}
+#toast{position:fixed;left:50%;top:18%;transform:translate(-50%,-10px);opacity:0;transition:.18s;background:rgba(6,16,21,.88);border:1px solid #b9e8dc44;border-radius:12px;padding:9px 13px;pointer-events:none;text-align:center;max-width:80vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#controls{position:fixed;inset:0;pointer-events:none}
+#joystick{position:absolute;width:112px;height:112px;border-radius:50%;border:2px solid #d6fff063;background:radial-gradient(circle,#0b36476b,#07181e33 70%);box-shadow:inset 0 0 24px #6ce7df18;display:none;pointer-events:none}
+#stick{position:absolute;width:46px;height:46px;left:31px;top:31px;border-radius:50%;background:linear-gradient(#d5f7eecc,#87cfc7aa);border:1px solid #ffffff88;box-shadow:0 4px 18px #0006}
+#actionCluster{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(var(--safeB) + 16px);width:184px;height:184px;pointer-events:none}
+.ctrl{position:absolute;border:1px solid #c8ece03b;background:rgba(10,31,38,.72);backdrop-filter:blur(6px);color:#edf7f4;border-radius:50%;font-weight:750;text-shadow:0 1px 4px #000;box-shadow:0 5px 18px #0004;pointer-events:auto;touch-action:none}
+.ctrl:active{transform:scale(.94);background:rgba(24,64,72,.9)}
+#attack{width:78px;height:78px;right:0;bottom:0;font-size:15px;border-color:#f4c3a766;background:rgba(79,31,27,.76)}
+#dodge{width:58px;height:58px;right:83px;bottom:12px;font-size:12px}
+#skill{width:58px;height:58px;right:19px;bottom:88px;font-size:12px;border-color:#c6b3ff55;background:rgba(52,38,83,.76)}
+#interact{width:58px;height:58px;right:86px;bottom:80px;font-size:11px;border-color:#f4d58a55;background:rgba(68,55,24,.78)}
+#menuBtn{position:fixed;right:14px;top:calc(var(--safeT) + 74px);pointer-events:auto;border:1px solid #c8ece033;background:rgba(8,26,31,.64);color:#e9f6f2;border-radius:12px;padding:8px 10px}
+#crosshair{position:fixed;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff5;transform:translate(-50%,-50%);pointer-events:none}
+.panel{position:fixed;inset:0;display:none;place-items:center;padding:calc(var(--safeT) + 18px) 18px calc(var(--safeB) + 18px);background:linear-gradient(rgba(4,12,16,.82),rgba(3,8,11,.94));backdrop-filter:blur(8px);touch-action:pan-y;overflow:auto}
+.panel.open{display:grid}
+.card{width:min(100%,520px);max-height:86dvh;overflow:auto;touch-action:pan-y;background:linear-gradient(160deg,#10252c,#0a171c);border:1px solid #b7dfd43b;border-radius:20px;padding:20px;box-shadow:0 30px 80px #0008}
+h1,h2,h3{margin:.2em 0 .5em}h1{letter-spacing:.16em;font-size:28px}h2{font-size:22px}.muted{color:#a8c6be}.eyebrow{font-size:11px;letter-spacing:.18em;color:#82b7aa;text-transform:uppercase}
+.menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+button{font:inherit}.btn{min-height:46px;border-radius:13px;border:1px solid #bce9dd39;background:#17323a;color:#edf7f4;padding:10px 12px;font-weight:700}.btn:active{transform:scale(.98)}.btn.primary{background:linear-gradient(135deg,#28705f,#28505e);border-color:#94e7d1}.btn.warn{background:#472b2d}.wide{grid-column:1/-1}
+.quest{padding:10px 0;border-bottom:1px solid #ffffff12}.quest:last-child{border-bottom:0}.badge{display:inline-block;padding:3px 7px;border-radius:999px;background:#18373d;color:#aee4d7;font-size:11px;margin-left:6px}
+.gearRow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff10}.gearRow button{min-width:92px}
+.dialogName{font-size:12px;color:#8fd7c4;text-transform:uppercase;letter-spacing:.14em}.dialogText{font-size:18px;line-height:1.45;margin:10px 0 18px}
+.choiceGrid{display:grid;gap:8px}
+input[type=range]{width:100%;touch-action:auto}textarea{width:100%;min-height:130px;background:#071116;color:#dff5ef;border:1px solid #8fc8ba44;border-radius:10px;padding:9px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#deathFlash{position:fixed;inset:0;background:#9d1d2544;opacity:0;pointer-events:none}
+#titleSplash{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0}
+#titleSplash.show{animation:splash 2s ease forwards}
+#titleSplash div{text-align:center;text-shadow:0 4px 20px #000}.big{font-size:32px;font-weight:900;letter-spacing:.16em}.small{margin-top:5px;color:#c2d9d2}
+@keyframes splash{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="shade"></div>
+<div id="hud">
+  <div class="hudBox"><div id="areaName">OAKHAVEN</div><div id="subHud">Lv 1 · 0 gold</div></div>
+  <div id="bars" class="hudBox">
+    <div class="bar"><div id="hpFill" class="fill"></div></div>
+    <div class="bar"><div id="stFill" class="fill"></div></div>
+    <div class="bar"><div id="xpFill" class="fill"></div></div>
+  </div>
+</div>
+<div id="objective">Objective: Speak with Elder Rowan</div>
+<div id="toast"></div>
+<div id="controls">
+  <div id="joystick"><div id="stick"></div></div>
+  <div id="actionCluster">
+    <button id="attack" class="ctrl">ATTACK</button>
+    <button id="dodge" class="ctrl">DODGE</button>
+    <button id="skill" class="ctrl">SKILL</button>
+    <button id="interact" class="ctrl">USE</button>
+  </div>
+</div>
+<button id="menuBtn">☰</button>
+<div id="crosshair"></div>
+<div id="deathFlash"></div>
+<div id="titleSplash"><div><div class="big" id="splashTitle">WHISPERING WOODS</div><div class="small" id="splashSub">The road beyond Oakhaven</div></div></div>
+<div id="panel" class="panel"><div id="card" class="card"></div></div>
+<script>
+(()=>{"use strict";
+const $=id=>document.getElementById(id),canvas=$("game"),gl=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:false});
+const SAVE_KEY="overdrive-valley070", CONTROL_KEY="overdrive-controls070";
+const legacyKeys=["overdrive-valley062","overdrive-valley06","overdrive-valley05","overdrive-valley04"];
+const fresh=()=>({version:70,gold:0,quest:0,power:0,armor:0,speed:0,clears:0,level:1,gear:[],equipped:{},quests:{},hero:0,chests:{},wins:{},visited:[],story:0,bosses:{},discovered:["Oakhaven"],kills:0});
+let S=fresh(), migratedFrom="";
+try{
+  const own=localStorage.getItem(SAVE_KEY);
+  if(own) S=Object.assign(fresh(),JSON.parse(own));
+  else for(const k of legacyKeys){const v=localStorage.getItem(k);if(v){S=Object.assign(fresh(),JSON.parse(v));migratedFrom=k;break;}}
+}catch(e){}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+save();
+
+const settings={sensitivity:100,travel:38,deadzone:5,combatAssist:1};
+try{Object.assign(settings,JSON.parse(localStorage.getItem(CONTROL_KEY)||"{}"))}catch(e){}
+function saveControls(){localStorage.setItem(CONTROL_KEY,JSON.stringify(settings))}
+
+const heroes=[
+  {name:"Vanguard",color:[.35,.75,.86],hp:3,damage:1,skill:"Shield Burst"},
+  {name:"Arcanist",color:[.73,.52,.98],hp:0,damage:2,skill:"Arcane Nova"},
+  {name:"Ranger",color:[.44,.82,.45],hp:1,damage:1,skill:"Volley"},
+  {name:"Summoner",color:[.91,.69,.37],hp:1,damage:1,skill:"Spirit Rush"}
+];
+const rarities=["Common","Uncommon","Rare","Epic","Legendary"];
+const itemNames=["Arcane Focus","Guardian Cloak","Wind Boots","Spirit Ring","Crystal Amulet"];
+const zones=[
+  ["Crystal Cavern",11,-13],["Ember Hollow",28,3],["Frost Sanctum",-26,-17],
+  ["Verdant Ruins",-12,24],["Hollow Arena",-12,-9],["Sunstone Arena",27,18]
+];
+const npcData=[
+  ["Elder Rowan",0,-2,0],["Merchant Mira",-5,1,-1],["Scout Finn",5,-2,1],["Archivist Elara",-19,-11,2],
+  ["Keeper Moss",-8,19,3],["Captain Vale",-9,-6,4],["Sage Sol",22,15,5],["Artisan Pip",3,6,6],
+  ["Traveler Nia",14,4,7],["Innkeeper Fern",1,-7,-2]
+];
+const quests=["The Crystal Mystery","A Light in the Hollow","Frozen Secrets","Roots of the Valley","Trial of Courage","Sunstone Trial","A Collector's Request","Across the Valley"];
+const rewards=[80,95,110,100,75,120,60,90];
+const chestData=[["supply",1,9],["east",18,-12],["west",-23,13],["north",30,-16]];
+
+let player={x:0,z:3,dir:0,hp:10,stamina:100,attackT:0,combo:0,comboWindow:0,invuln:0,dodgeT:0,skillCd:0,hitFlash:0};
+let cam={x:0,z:6},vel={x:0,z:0},input={x:0,y:0},joyId=null,joyOrigin={x:0,y:0};
+let worldMode="world",challenge=-1,room=0,enemies=[],projectiles=[],drops=[],effects=[],runGold=0,xp=0,last=0,paused=true,near=null,lastArea="",toastTimer=0;
+let timeOfDay=.26,combatLock=0;
+
+const gearBonus=slot=>S.equipped[slot]===undefined?0:Math.floor(S.equipped[slot]/5)+1;
+const maxHp=()=>10+S.armor+heroes[S.hero].hp+gearBonus(1);
+const damage=()=>2+S.power+heroes[S.hero].damage+gearBonus(0);
+player.hp=maxHp();
+
+function normalizeSave(){
+  if(!Array.isArray(S.gear))S.gear=[];
+  if(!S.equipped)S.equipped={};
+  if(!S.quests)S.quests={};
+  if(!S.chests)S.chests={};
+  if(!S.wins)S.wins={};
+  if(!Array.isArray(S.visited))S.visited=[];
+  if(!Array.isArray(S.discovered))S.discovered=["Oakhaven"];
+  S.version=70;
+  if(!Number.isFinite(S.gold))S.gold=0;
+  if(!Number.isFinite(S.level)||S.level<1)S.level=1;
+}
+normalizeSave();save();
+
+function toast(msg,ms=1800){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms)}
+function splash(title,sub){$("splashTitle").textContent=title;$("splashSub").textContent=sub;$("titleSplash").classList.remove("show");void $("titleSplash").offsetWidth;$("titleSplash").classList.add("show")}
+function openPanel(html){paused=true;resetJoy();$("card").innerHTML=html;$("panel").classList.add("open")}
+function closePanel(){paused=false;$("panel").classList.remove("open")}
+function b(label,call,cls=""){return `<button class="btn ${cls}" onclick="${call}">${label}</button>`}
+window.closePanel=closePanel;
+
+function mainMenu(){
+  openPanel(`<div class="eyebrow">Project Overdrive</div><h1>OVERDRIVE</h1><p class="muted">Alpha 0.7 · The Crystal Road</p>
+  <p>Explore Oakhaven, fight through the Whispering Woods, and descend into Crystal Cavern with active combat, dodge timing, loot, quests, and boss encounters.</p>
+  <div class="menuGrid">
+  ${b("Play / Resume","closePanel()","primary")}${b("Journal","journal()")}${b("Equipment","gearMenu()")}${b("Classes","classMenu()")}
+  ${b("Upgrades","shop()")}${b("Controls & Save","controlsMenu()")}${b("World Map","mapMenu()")}${b("Heal & Return","returnVillage()","wide")}
+  </div>`);
+}
+window.mainMenu=mainMenu;
+function journal(){
+  const rows=quests.map((q,i)=>{
+    const st=i===0?S.quest:(S.quests[i]||0);
+    const label=["Not started","Active","Return to NPC","Complete"][Math.min(3,st)];
+    return `<div class="quest"><b>${q}</b><span class="badge">${label}</span><div class="muted">${questHint(i,st)}</div></div>`;
+  }).join("");
+  openPanel(`<div class="eyebrow">Quest Log</div><h2>Journal</h2>${rows}<div class="menuGrid">${b("Back","mainMenu()","wide")}</div>`);
+}
+window.journal=journal;
+function questHint(i,st){
+  if(st===3)return "Completed.";
+  if(i===0)return st===0?"Elder Rowan is waiting by the village fountain.":st===1?"Scout Finn knows the road to Crystal Cavern.":st===2?"Return to Elder Rowan.":"Completed.";
+  if(i<6)return st===0?`Speak with ${npcData[i][0]}.`:st===1?`Clear ${zones[i][0]}.`:`Return to ${npcData[i][0]}.`;
+  if(i===6)return "Find at least three pieces of equipment.";
+  return "Discover all three major regions.";
+}
+function gearMenu(){
+  let rows=S.gear.length?S.gear.sort((a,b)=>b-a).map(id=>{
+    const slot=id%5,tier=Math.floor(id/5),equipped=S.equipped[slot]===id;
+    return `<div class="gearRow"><div><b>${rarities[tier]} ${itemNames[slot]}</b><div class="muted">Power +${tier+1} · ${["Weapon","Armor","Mobility","Spirit","Vitality"][slot]}</div></div>${b(equipped?"Equipped":"Equip",`equipGear(${id})`)}</div>`;
+  }).join(""):`<p class="muted">No equipment yet. Dungeons, bosses, and hidden chests can drop gear.</p>`;
+  openPanel(`<div class="eyebrow">Inventory</div><h2>Equipment</h2>${rows}<div class="menuGrid">${b("Back","mainMenu()","wide")}</div>`);
+}
+window.gearMenu=gearMenu;
+window.equipGear=id=>{S.equipped[id%5]=id;save();player.hp=Math.min(maxHp(),player.hp+1);gearMenu()};
+function classMenu(){
+  openPanel(`<div class="eyebrow">Adventurer</div><h2>Choose Class</h2><p class="muted">Classes unlock as your account level rises.</p>
+  <div class="choiceGrid">${heroes.map((h,i)=>b(`${h.name}${S.hero===i?" ✓":S.level<i+1?` · Lv ${i+1}`:` · ${h.skill}`}`,`chooseHero(${i})`)).join("")}</div>
+  <div class="menuGrid">${b("Back","mainMenu()","wide")}</div>`);
+}
+window.classMenu=classMenu;
+window.chooseHero=i=>{if(S.level<i+1){toast(`Reach level ${i+1} to unlock ${heroes[i].name}`);return}S.hero=i;player.hp=maxHp();save();classMenu()};
+function shop(){
+  const row=k=>{const cost=30+25*S[k];return b(`${k[0].toUpperCase()+k.slice(1)} ${S[k]}/5 · ${cost}g`,`buyUpgrade("${k}")`)};
+  openPanel(`<div class="eyebrow">Mira's Forge</div><h2>Permanent Upgrades</h2><p>Gold: <b>${S.gold}</b></p><div class="choiceGrid">${row("power")}${row("armor")}${row("speed")}</div><div class="menuGrid">${b("Back","mainMenu()","wide")}</div>`);
+}
+window.shop=shop;
+window.buyUpgrade=k=>{const cost=30+25*S[k];if(S[k]>=5)return toast("Already maxed");if(S.gold<cost)return toast("Not enough gold");S.gold-=cost;S[k]++;save();player.hp=maxHp();shop()};
+function controlsMenu(){
+  openPanel(`<div class="eyebrow">Touch Controls</div><h2>Controls & Save</h2>
+  <p class="muted">The joystick appears where you touch in the lower-left/center area. The outer screen edges are ignored to avoid iPhone navigation gestures.</p>
+  <label>Sensitivity <b id="senVal">${settings.sensitivity}%</b></label><input type="range" min="65" max="145" value="${settings.sensitivity}" oninput="settings.sensitivity=+this.value;senVal.textContent=this.value+'%';saveControls()">
+  <label>Joystick travel <b id="traVal">${settings.travel}px</b></label><input type="range" min="24" max="52" value="${settings.travel}" oninput="settings.travel=+this.value;traVal.textContent=this.value+'px';saveControls()">
+  <label><input type="checkbox" ${settings.combatAssist?"checked":""} onchange="settings.combatAssist=this.checked?1:0;saveControls()"> Light combat aim assist</label>
+  <h3>Save transfer</h3><p class="muted">Alpha 0.7 automatically imports your Alpha 0.6.2 save on this same website. Use this box only for manual backup/transfer.</p>
+  <textarea id="transfer">${JSON.stringify(S)}</textarea>
+  <div class="menuGrid">${b("Import Save","importSave()")}${b("Refresh Export","controlsMenu()")}${b("Back","mainMenu()","wide")}</div>`);
+}
+window.controlsMenu=controlsMenu;window.settings=settings;window.saveControls=saveControls;
+window.importSave=()=>{try{const a=JSON.parse($("transfer").value);if(!Number.isFinite(a.level)||!Number.isFinite(a.gold))throw Error();S=Object.assign(fresh(),a);normalizeSave();save();player.hp=maxHp();toast("Save imported");mainMenu()}catch(e){toast("That save text is invalid")}};
+function mapMenu(){
+  openPanel(`<div class="eyebrow">Valley Atlas</div><h2>World Map</h2>
+  <p><b>Oakhaven</b> — village hub</p><p><b>Whispering Woods</b> — south-east forest road</p><p><b>Crystal Cavern</b> — ${zones[0][1]}, ${zones[0][2]}</p>
+  ${zones.slice(1).map(z=>`<p>${z[0]} — ${z[1]}, ${z[2]}</p>`).join("")}
+  <div class="menuGrid">${b("Back","mainMenu()","wide")}</div>`);
+}
+window.mapMenu=mapMenu;
+window.returnVillage=()=>{worldMode="world";challenge=-1;room=0;enemies=[];projectiles=[];drops=[];player.x=0;player.z=4;player.hp=maxHp();cam={x:0,z:8};closePanel();toast("Returned to Oakhaven")};
+
+function speak(name,text,after="closePanel()"){
+  openPanel(`<div class="dialogName">${name}</div><div class="dialogText">${text}</div><div class="menuGrid">${b("Continue",after,"primary wide")}</div>`);
+}
+function nearestWorldThing(){
+  const things=[];
+  for(const n of npcData)things.push({type:"npc",data:n,d:Math.hypot(player.x-n[1],player.z-n[2])});
+  for(let i=0;i<zones.length;i++){const z=zones[i];things.push({type:"zone",index:i,data:z,d:Math.hypot(player.x-z[1],player.z-z[2])})}
+  for(const c of chestData)if(!S.chests[c[0]])things.push({type:"chest",data:c,d:Math.hypot(player.x-c[1],player.z-c[2])});
+  things.sort((a,b)=>a.d-b.d);return things[0];
+}
+function interact(){
+  if(worldMode!=="world"){
+    if(!enemies.length)advanceChallenge();
+    return;
+  }
+  const n=nearestWorldThing();if(!n||n.d>2.7){toast("Nothing nearby");return}
+  if(n.type==="npc")return interactNpc(n.data);
+  if(n.type==="chest"){S.chests[n.data[0]]=true;S.gold+=25;dropGear(true);save();toast("Chest opened · 25 gold");return}
+  if(n.type==="zone")enterChallenge(n.index);
+}
+function interactNpc(n){
+  const [name,x,z,q]=n;
+  if(q===-1)return shop();
+  if(q===-2){player.hp=maxHp();toast("Fern restored your health");return}
+  if(q===0){
+    if(S.quest===0){S.quest=1;S.story=Math.max(S.story,1);save();return speak(name,"Something under Crystal Cavern has started waking up. Find Scout Finn at the east gate. He knows the safest route.","closePanel()")}
+    if(S.quest===1)return speak(name,"Finn is waiting near the east road. Follow the lanterns into the Whispering Woods.","closePanel()");
+    if(S.quest===2){S.quest=3;S.gold+=80;S.story=Math.max(S.story,4);save();return speak(name,"You made it back. Whatever you found down there, the valley felt it. Take this—and prepare. The cavern was only the beginning.","closePanel()")}
+    return speak(name,"Oakhaven owes you more than you know. Keep your eyes on the old roads.","closePanel()");
+  }
+  if(q===1&&S.quest===1){
+    S.story=Math.max(S.story,2);save();
+    return speak(name,"The cave entrance is south-east through the Whispering Woods. Wolves have moved onto the road. Keep your dodge ready, and don't let them surround you.","closePanel()");
+  }
+  let st=S.quests[q]||0;
+  const done=q<6?!!S.wins[q]:q===6?S.gear.length>=3:S.visited.length>=3;
+  if(st===0)st=1;
+  else if(st===1&&done)st=2;
+  if(st===2){st=3;S.gold+=rewards[q];toast(`Quest complete · +${rewards[q]} gold`)}
+  S.quests[q]=st;save();
+  speak(name,quests[q]+": "+(st===3?"Well done.":q<6?`Clear ${zones[q][0]} and return.`:q===6?"Bring me three pieces of equipment.":"Discover each major region."),"closePanel()");
+}
+
+function dropGear(force=false){
+  let maxTier=Math.min(4,Math.floor(S.level/3)+(force?1:0));
+  let tier=Math.floor(Math.random()*(maxTier+1)),slot=Math.floor(Math.random()*5),id=tier*5+slot;
+  if(!S.gear.includes(id)){S.gear.push(id);toast(`${rarities[tier]} ${itemNames[slot]} found!`,2400)}
+}
+function enterChallenge(i){
+  challenge=i;worldMode="challenge";room=1;runGold=0;xp=0;player.hp=maxHp();player.x=0;player.z=6;cam={x:0,z:9};projectiles=[];drops=[];spawnRoom();
+  if(i===0){S.story=Math.max(S.story,3);if(!S.discovered.includes("Crystal Cavern"))S.discovered.push("Crystal Cavern");splash("CRYSTAL CAVERN","Something is moving below")}
+  else splash(zones[i][0].toUpperCase(),"Challenge entered");
+}
+function spawnRoom(){
+  enemies=[];projectiles=[];drops=[];
+  if(challenge===0){
+    if(room===1){
+      enemies.push(enemy("cave crawler",-3,-2),enemy("cave crawler",3,-1),enemy("shardling",0,-5));
+    }else if(room===2){
+      enemies.push(enemy("wolf",-4,-2),enemy("wolf",4,-3),enemy("shard mage",0,-6));
+    }else{
+      enemies.push(enemy("crystal warden",0,-4,true));
+    }
+  }else{
+    const count=3+room;
+    for(let i=0;i<count;i++)enemies.push(enemy(i===count-1&&room===3?"warden":["wolf","crawler","mage"][i%3],Math.sin(i*2.2)*4,-2+Math.cos(i*2.2)*3,room===3&&i===count-1));
+  }
+}
+function enemy(kind,x,z,boss=false){
+  const ranged=kind.includes("mage"),wolf=kind==="wolf",hp=boss?36+challenge*5:ranged?10:wolf?8:7;
+  return {kind,x,z,hp,max:hp,boss,ranged,state:"chase",timer:Math.random()*.3,cd:.4+Math.random(),dir:0,flash:0,speed:wolf?2.35:ranged?1.15:1.65,dead:false};
+}
+function advanceChallenge(){
+  if(room<3){room++;player.x=0;player.z=6;spawnRoom();toast(`Room ${room}`)}
+  else{
+    const bonus=50+challenge*10;S.gold+=runGold+bonus;S.clears++;S.level++;S.wins[challenge]=(S.wins[challenge]||0)+1;if(challenge===0&&S.quest===1)S.quest=2;dropGear(true);save();
+    worldMode="world";challenge=-1;room=0;player.x=9;player.z=-10;cam={x:9,z:-6};player.hp=maxHp();speak("SYSTEM",`Challenge complete. +${runGold+bonus} gold. Account level increased to ${S.level}.`,"closePanel()");
+  }
+}
+function playerAttack(){
+  if(paused)return;
+  if(player.attackT>0)return;
+  player.combo=player.comboWindow>0?(player.combo%3)+1:1;player.comboWindow=.55;player.attackT=.24;
+  const range=2.35+player.combo*.18,base=damage()+(player.combo===3?2:0);
+  let target=null,td=999;
+  for(const e of enemies){
+    const dx=e.x-player.x,dz=e.z-player.z,d=Math.hypot(dx,dz);if(d>range)continue;
+    const ang=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(ang-player.dir),Math.cos(ang-player.dir));
+    if(Math.abs(diff)<1.35&&d<td){target=e;td=d}
+  }
+  if(target&&settings.combatAssist){player.dir=Math.atan2(target.x-player.x,target.z-player.z)}
+  for(const e of enemies){
+    const dx=e.x-player.x,dz=e.z-player.z,d=Math.hypot(dx,dz);if(d>range)continue;
+    const ang=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(ang-player.dir),Math.cos(ang-player.dir));
+    if(Math.abs(diff)<1.25){e.hp-=base;e.flash=.14;effects.push({type:"slash",x:e.x,z:e.z,t:.18})}
+  }
+}
+function dodge(){
+  if(paused||player.dodgeT>0||player.stamina<28)return;
+  player.stamina-=28;player.dodgeT=.34;player.invuln=.42;
+  const mag=Math.hypot(input.x,input.y);
+  let dx,dz;
+  if(mag>.1){dx=(input.x+input.y)*.7071;dz=(-input.x+input.y)*.7071}
+  else{dx=Math.sin(player.dir);dz=Math.cos(player.dir)}
+  vel.x=dx*13;vel.z=dz*13;effects.push({type:"dust",x:player.x,z:player.z,t:.35})
+}
+function skill(){
+  if(paused||player.skillCd>0)return;
+  player.skillCd=heroes[S.hero].name==="Arcanist"?4.5:5.5;
+  if(S.hero===0){player.invuln=1.2;for(const e of enemies)if(Math.hypot(e.x-player.x,e.z-player.z)<3.5){e.hp-=damage()+2;e.flash=.2}effects.push({type:"nova",x:player.x,z:player.z,t:.5})}
+  else if(S.hero===1){for(const e of enemies)if(Math.hypot(e.x-player.x,e.z-player.z)<5.2){e.hp-=damage()+4;e.flash=.2}effects.push({type:"nova",x:player.x,z:player.z,t:.65})}
+  else if(S.hero===2){for(let a=-.35;a<=.35;a+=.175)projectiles.push({x:player.x,z:player.z,vx:Math.sin(player.dir+a)*10,vz:Math.cos(player.dir+a)*10,t:1.1,player:true,dmg:damage()+2})}
+  else{player.stamina=Math.min(100,player.stamina+45);player.hp=Math.min(maxHp(),player.hp+2);for(const e of enemies)if(Math.hypot(e.x-player.x,e.z-player.z)<4)e.hp-=damage()+1;effects.push({type:"spirit",x:player.x,z:player.z,t:.8})}
+}
+$("attack").addEventListener("pointerdown",e=>{e.preventDefault();playerAttack()});
+$("dodge").addEventListener("pointerdown",e=>{e.preventDefault();dodge()});
+$("skill").addEventListener("pointerdown",e=>{e.preventDefault();skill()});
+$("interact").addEventListener("pointerdown",e=>{e.preventDefault();interact()});
+$("menuBtn").onclick=mainMenu;
+
+function resetJoy(){joyId=null;input.x=input.y=0;$("joystick").style.display="none";$("stick").style.transform="translate(0,0)"}
+function joyMove(e){
+  let dx=e.clientX-joyOrigin.x,dy=e.clientY-joyOrigin.y,r=Math.hypot(dx,dy);
+  if(r>settings.travel){const k=settings.travel/r;dx*=k;dy*=k;r=settings.travel}
+  const m=r<settings.deadzone?0:(r-settings.deadzone)/(settings.travel-settings.deadzone);
+  input.x=r?dx/r*m:0;input.y=r?dy/r*m:0;
+  $("stick").style.transform=`translate(${input.x*settings.travel}px,${input.y*settings.travel}px)`;
+}
+canvas.addEventListener("pointerdown",e=>{
+  if(paused||joyId!==null)return;
+  if(e.clientX<28||e.clientX>innerWidth*.68||e.clientY<innerHeight*.36)return;
+  joyId=e.pointerId;canvas.setPointerCapture(joyId);joyOrigin={x:e.clientX,y:e.clientY};
+  $("joystick").style.left=(joyOrigin.x-56)+"px";$("joystick").style.top=(joyOrigin.y-56)+"px";$("joystick").style.display="block";joyMove(e);
+});
+canvas.addEventListener("pointermove",e=>{if(e.pointerId===joyId)joyMove(e)});
+for(const ev of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(ev,e=>{if(e.pointerId===joyId)resetJoy()});
+window.addEventListener("blur",resetJoy);document.addEventListener("visibilitychange",()=>{if(document.hidden)resetJoy()});
+
+if(!gl){openPanel("<h2>WebGL unavailable</h2><p>Open Overdrive in Safari on a WebGL-capable iPhone.</p>");return}
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+const vs=`attribute vec3 a;uniform vec3 pos,scale,cam;uniform vec2 view;varying vec3 w;void main(){w=a*scale+pos;vec3 d=w-cam;float X=(d.x-d.z)*.707106;float Y=d.y*.816497-(d.x+d.z)*.408248;float Z=(d.x+d.z+d.y)*.57735;gl_Position=vec4(X/view.x,Y/view.y,-Z/110.0,1.0);}`;
+const fs=`precision mediump float;uniform vec3 color;uniform float light;varying vec3 w;void main(){float n=fract(sin(dot(floor(w*9.0),vec3(12.9898,78.233,37.719)))*43758.5453);float fog=clamp(1.1-length(w.xz)*.005,0.68,1.0);gl_FragColor=vec4(color*(.86+.14*n)*light*fog,1.0);}`;
+const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);
+const loc={};for(const k of ["pos","scale","cam","view","color","light"])loc[k]=gl.getUniformLocation(prog,k);
+const cubeFaces=[[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],[[0,0,1],[0,1,1],[1,1,1],[1,0,1]],[[0,0,0],[0,1,0],[0,1,1],[0,0,1]],[[1,0,0],[1,0,1],[1,1,1],[1,1,0]],[[0,1,0],[1,1,0],[1,1,1],[0,1,1]],[[0,0,0],[0,0,1],[1,0,1],[1,0,0]]];
+const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cubeFaces.flatMap(f=>[0,1,2,0,2,3].flatMap(i=>f[i]))),gl.STATIC_DRAW);
+const attr=gl.getAttribLocation(prog,"a");gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,3,gl.FLOAT,false,0,0);
+function box(x,y,z,sx,sy,sz,col,light=1){
+  gl.uniform3f(loc.pos,x-sx/2,y,z-sz/2);gl.uniform3f(loc.scale,sx,sy,sz);gl.uniform1f(loc.light,light);
+  const faceLight=[.82,.92,.72,.86,1,.60];
+  for(let i=0;i<6;i++){gl.uniform3f(loc.color,col[0]*faceLight[i],col[1]*faceLight[i],col[2]*faceLight[i]);gl.drawArrays(gl.TRIANGLES,i*6,6)}
+}
+function person(x,z,col,dir=0,weapon=true,attack=0){
+  const bob=Math.sin(performance.now()*.008+(x+z))*0.03;
+  box(x,.02+bob,z,.66,1.0,.44,col);box(x,1.02+bob,z,.48,.46,.48,[.78,.64,.49]);
+  const step=Math.sin(performance.now()*.012+(x-z))*0.16;
+  box(x-.18,0,z+.08+step,.18,.44,.22,[.13,.17,.19]);box(x+.18,0,z-.08-step,.18,.44,.22,[.13,.17,.19]);
+  if(weapon){
+    const reach=attack>0?1.0:.55,ang=dir+(attack>0?.8:0),wx=x+Math.sin(ang)*reach,wz=z+Math.cos(ang)*reach;
+    box(wx,.65,wz,.10,.12,1.0,[.70,.82,.83],1.15);
+  }
+}
+function tree(x,z,s=1){
+  box(x,0,z,.38*s,1.9*s,.38*s,[.29,.18,.10]);
+  box(x,1.2*s,z,1.45*s,1.25*s,1.45*s,[.10,.28,.17]);box(x+.25*s,2.0*s,z-.15*s,1.0*s,.9*s,1.0*s,[.14,.36,.20])
+}
+function rock(x,z,s=.8,col=[.35,.38,.39]){box(x,0,z,s,.55*s,s*.8,col)}
+function lamp(x,z){box(x,0,z,.12,1.6,.12,[.18,.16,.12]);box(x,1.5,z,.32,.32,.32,[.95,.69,.25],1.25)}
+function house(x,z,s=1,col=[.56,.42,.27]){box(x,0,z,3.2*s,2.4*s,3*s,col);box(x,2.4*s,z,3.6*s,.34*s,3.4*s,[.30,.17,.13]);box(x,2.76*s,z,2.8*s,.30*s,2.7*s,[.30,.17,.13]);box(x,0,z+1.53*s,1.1*s,1.7*s,.08,[.16,.10,.08]);}
+function shrine(x,z){box(x,0,z,2.2,.25,2.2,[.32,.34,.36]);box(x,0.25,z,1.2,1.5,1.2,[.26,.28,.31]);box(x,1.75,z,.5,.5,.5,[.35,.83,.91],1.35)}
+function crystal(x,z,s=.6,c=[.28,.78,.92]){box(x,0,z,s,1.8*s,s,c,1.35);box(x+.3*s,.2,z-.2*s,.45*s,1.1*s,.45*s,c,1.25)}
+const worldTrees=[],worldRocks=[];
+for(let i=0;i<165;i++){
+  const x=Math.sin(i*91.7)*33,z=Math.cos(i*53.1)*33;
+  if(Math.hypot(x,z)>9 && Math.abs(x)>2.5 && Math.abs(z)>2.5 && Math.hypot(x-11,z+13)>4.5)worldTrees.push([x,z,.75+(i%5)*.08]);
+}
+for(let i=0;i<80;i++){const x=Math.sin(i*41.3)*32,z=Math.cos(i*29.8)*32;if(Math.hypot(x,z)>7)worldRocks.push([x,z,.45+(i%4)*.15])}
+
+function worldRegion(){
+  if(player.x<-17)return "Frostwood";
+  if(player.x>17)return "Sunstone Highlands";
+  if(player.z<-5&&player.x>3)return "Whispering Woods";
+  return "Oakhaven";
+}
+function updateDiscovery(){
+  const r=worldRegion();if(!S.discovered.includes(r)){S.discovered.push(r);save();splash(r.toUpperCase(),r==="Whispering Woods"?"The road beyond Oakhaven":"New region discovered")}
+  const code=r==="Frostwood"?1:r==="Sunstone Highlands"?2:0;if(!S.visited.includes(code)){S.visited.push(code);save()}
+}
+function drawWorld(){
+  for(let x=-34;x<34;x+=4)for(let z=-34;z<34;z+=4){
+    if(Math.abs(x-cam.x)>25||Math.abs(z-cam.z)>25)continue;
+    let col=x<-17?[.48,.64,.68]:x>17?[.46,.34,.21]:z<-5&&x>3?[.16,.35,.19]:[.24,.43,.25];
+    box(x+2,-.26,z+2,4,.25,4,col);
+  }
+  box(0,-.01,0,2.4,.03,34,[.46,.39,.27]);box(0,-.01,0,34,.03,2.4,[.46,.39,.27]);
+  box(7,-.01,-10,2.0,.03,16,[.42,.35,.24]);box(9,-.01,-15,6,.03,2,[.38,.32,.22]);
+  for(let z=-15;z<12;z+=3)lamp(1.6,z);
+  for(const [x,z,s] of worldTrees){if(Math.hypot(x-cam.x,z-cam.z)<26)tree(x,z,s)}
+  for(const [x,z,s] of worldRocks){if(Math.hypot(x-cam.x,z-cam.z)<24)rock(x,z,s)}
+  house(-5,-5,1.05,[.60,.45,.30]);house(5,5,1,[.57,.40,.26]);house(-6,6,.95,[.53,.39,.28]);house(6,-6,1,[.62,.46,.28]);house(-1,-7,1.1,[.45,.33,.24]);
+  box(-2,0,3,3,.7,1.2,[.33,.21,.12]);box(2,0,3,3,.7,1.2,[.33,.21,.12]);box(0,0,5,1.2,.7,3,[.33,.21,.12]);
+  box(0,0,0,3,.18,3,[.42,.45,.44]);box(0,.2,0,1.1,.6,1.1,[.25,.55,.62],1.15);box(0,.8,0,.25,1.0,.25,[.60,.72,.74]);
+  for(let x=-8;x<=8;x+=2.6){box(x,0,8,.10,.9,.10,[.31,.22,.13]);box(x,0,8,.12,.12,2.3,[.31,.22,.13])}
+  for(const n of npcData)person(n[1],n[2],[.74,.58,.29],0,false,0);
+  for(let i=0;i<zones.length;i++){
+    const z=zones[i];
+    if(i===0){box(z[1],0,z[2],4,2.4,1.6,[.20,.24,.27]);crystal(z[1]-1.3,z[2]+.7,.5);crystal(z[1]+1.3,z[2]+.6,.65);box(z[1],.05,z[2]+.86,1.8,2,.08,[.09,.14,.16])}
+    else{shrine(z[1],z[2])}
+  }
+  for(const c of chestData)if(!S.chests[c[0]]){box(c[1],0,c[2],.9,.55,.65,[.62,.39,.10]);box(c[1],.52,c[2],.92,.15,.67,[.88,.63,.18])}
+  // river and bridge near woods
+  for(let z=-22;z<-8;z+=2)box(3.3,-.18,z,3.6,.12,2,[.12,.35,.48],1.1);
+  for(let z=-18;z<-11;z+=1.1)box(3.3,.02,z,4.2,.14,.8,[.45,.31,.18]);
+  // ruins and forest landmarks
+  box(7,0,-8,.35,2.2,.35,[.39,.40,.37]);box(9,0,-9,.35,1.7,.35,[.39,.40,.37]);box(8,0,-8.5,2.4,.28,.35,[.39,.40,.37]);
+  crystal(9.5,-11,.35,[.25,.74,.82]);crystal(12,-10,.28,[.25,.74,.82]);
+}
+function drawChallenge(){
+  const cave=challenge===0;
+  box(0,-.35,0,18,.35,18,cave?[.18,.20,.23]:[.25,.27,.31]);
+  for(const s of [-1,1]){box(s*9,0,0,.65,3,18,cave?[.25,.27,.30]:[.34,.35,.39]);box(0,0,s*9,18,3,.65,cave?[.25,.27,.30]:[.34,.35,.39])}
+  if(cave){
+    for(let i=0;i<14;i++){const a=i*.9+room,x=Math.sin(a*2.1)*7,z=Math.cos(a*1.7)*7;if(Math.abs(x)<2&&z>3)continue;crystal(x,z,.26+(i%4)*.09,[.25,.72,.87])}
+    rock(-5,-3,1.3);rock(5,-4,1.1);rock(-6,4,.9);rock(6,3,1.0);
+    if(room===2){box(0,0,-1,5,.35,.7,[.30,.31,.33]);box(-2.2,0,-1,.5,2.4,.5,[.32,.33,.35]);box(2.2,0,-1,.5,2.4,.5,[.32,.33,.35])}
+    if(room===3){box(0,0,-4,6,.3,4,[.30,.31,.34]);crystal(0,-4,1.2,[.38,.72,.95])}
+  }else{
+    for(let i=0;i<12;i++){const a=i*1.9;rock(Math.sin(a)*7,Math.cos(a)*7,.5+(i%3)*.25)}
+  }
+  for(const e of enemies){
+    if(e.dead)continue;
+    const col=e.boss?[.70,.23,.30]:e.ranged?[.55,.30,.78]:e.kind==="wolf"?[.40,.42,.39]:[.42,.58,.47];
+    box(e.x,0,e.z,e.boss?1.65:.85,e.boss?1.9:.85,e.boss?1.65:.85,e.flash>0?[.95,.80,.70]:col);
+    if(e.state==="windup")box(e.x,-.03,e.z,e.boss?2.7:1.6,.05,e.boss?2.7:1.6,[.78,.16,.13],1.2);
+    const pct=Math.max(0,e.hp/e.max);box(e.x,e.boss?2.1:1.05,e.z,1.3,.08,.12,[.12,.08,.08]);box(e.x-(1.3*(1-pct))/2,e.boss?2.11:1.06,e.z-.01,1.3*pct,.08,.13,[.78,.18,.22],1.1);
+  }
+  for(const p of projectiles)box(p.x,.55,p.z,.18,.18,.18,p.player?[.42,.88,1]:[1,.30,.18],1.3);
+  for(const d of drops)box(d.x,.15,d.z,.3,.3,.3,d.kind==="gold"?[.95,.70,.14]:[.42,.88,.86],1.25);
+  for(const fx of effects){
+    if(fx.type==="nova")box(fx.x,-.02,fx.z,6*(1-fx.t/.65)+.8,.04,6*(1-fx.t/.65)+.8,[.40,.62,.95],1.25);
+    if(fx.type==="slash")box(fx.x,.55,fx.z,.8,.08,.8,[.90,.95,1],1.35);
+    if(fx.type==="dust")box(fx.x,.02,fx.z,1.2,.06,1.2,[.52,.46,.36]);
+    if(fx.type==="spirit")box(fx.x,.05,fx.z,4*(1-fx.t/.8)+.8,.06,4*(1-fx.t/.8)+.8,[.78,.68,1],1.3);
+  }
+}
+function draw(){
+  const dpr=Math.min(devicePixelRatio||1,1.6),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  gl.viewport(0,0,w,h);const dusk=.75+.25*Math.sin(timeOfDay*Math.PI*2);gl.clearColor(.06*dusk,.12*dusk,.14*dusk,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform3f(loc.cam,cam.x,0,cam.z);gl.uniform2f(loc.view,15*w/h,15);gl.uniform1f(loc.light,.88+.12*dusk);
+  if(worldMode==="world")drawWorld();else drawChallenge();
+  const hc=heroes[S.hero].color;person(player.x,player.z,player.invuln>0?[.75,.88,1]:hc,player.dir,true,player.attackT);
+}
+function hurtPlayer(amount){
+  if(player.invuln>0)return;
+  player.hp-=amount;player.invuln=.52;player.hitFlash=.22;$("deathFlash").style.opacity=".7";setTimeout(()=>$("deathFlash").style.opacity="0",120);
+  if(player.hp<=0){
+    S.gold+=Math.floor(runGold/2);save();worldMode="world";challenge=-1;enemies=[];projectiles=[];player.x=0;player.z=4;player.hp=maxHp();cam={x:0,z:8};speak("SYSTEM","You were knocked out. Fern found you on the road and brought you back to Oakhaven. Half of your dungeon gold was recovered.","closePanel()");
+  }
+}
+function enemyUpdate(e,dt){
+  e.flash=Math.max(0,e.flash-dt);e.cd-=dt;e.timer-=dt;
+  const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz)||.001;e.dir=Math.atan2(dx,dz);
+  if(e.state==="windup"){
+    if(e.timer<=0){
+      if(e.ranged){projectiles.push({x:e.x,z:e.z,vx:dx/d*5.5,vz:dz/d*5.5,t:2.2,player:false,dmg:e.boss?2:1})}
+      else if(d<(e.boss?2.2:1.35))hurtPlayer(e.boss?2:1);
+      e.state="recover";e.timer=e.boss?.75:.45;
+    }
+    return;
+  }
+  if(e.state==="recover"){if(e.timer<=0){e.state="chase";e.cd=.45+Math.random()*.45}return}
+  const desired=e.ranged?4.3:1.0;
+  if(d>desired+.4){e.x+=dx/d*e.speed*dt;e.z+=dz/d*e.speed*dt}
+  else if(e.ranged&&d<3.1){e.x-=dx/d*e.speed*.6*dt;e.z-=dz/d*e.speed*.6*dt}
+  if(e.cd<=0&&d<(e.ranged?7:e.boss?2.4:1.55)){e.state="windup";e.timer=e.boss?.72:e.ranged?.62:.48}
+}
+function update(dt){
+  if(paused)return;
+  timeOfDay=(timeOfDay+dt*.0025)%1;
+  player.comboWindow=Math.max(0,player.comboWindow-dt);player.attackT=Math.max(0,player.attackT-dt);player.invuln=Math.max(0,player.invuln-dt);player.dodgeT=Math.max(0,player.dodgeT-dt);player.skillCd=Math.max(0,player.skillCd-dt);player.stamina=Math.min(100,player.stamina+dt*17);combatLock=Math.max(0,combatLock-dt);
+  const rawx=(input.x+input.y)*.7071,rawz=(-input.x+input.y)*.7071,mag=Math.min(1,Math.hypot(rawx,rawz));
+  if(mag>.08&&player.dodgeT<=0)player.dir=Math.atan2(rawx,rawz);
+  const moveSpeed=(4.2+S.speed*.42+gearBonus(2)*.18)*settings.sensitivity/100;
+  const accel=player.dodgeT>0?2:11;
+  if(player.dodgeT<=0){vel.x+=(rawx*moveSpeed-vel.x)*Math.min(1,dt*accel);vel.z+=(rawz*moveSpeed-vel.z)*Math.min(1,dt*accel)}
+  let lim=worldMode==="world"?33:8.25;player.x=Math.max(-lim,Math.min(lim,player.x+vel.x*dt));player.z=Math.max(-lim,Math.min(lim,player.z+vel.z*dt));
+  if(worldMode==="world"){updateDiscovery();near=nearestWorldThing();combatLock=0}
+  else{
+    combatLock=1;
+    for(const e of enemies)if(!e.dead)enemyUpdate(e,dt);
+    for(const p of projectiles){
+      p.x+=p.vx*dt;p.z+=p.vz*dt;p.t-=dt;
+      if(p.player){
+        for(const e of enemies){if(e.dead)continue;if(Math.hypot(e.x-p.x,e.z-p.z)<.55){e.hp-=p.dmg;e.flash=.12;p.t=0;break}}
+      }else if(Math.hypot(player.x-p.x,player.z-p.z)<.55){hurtPlayer(p.dmg);p.t=0}
+    }
+    projectiles=projectiles.filter(p=>p.t>0);
+    for(const e of enemies){
+      if(e.hp<=0&&!e.dead){e.dead=true;S.kills++;const gold=e.boss?28:5+(Math.random()*4|0);runGold+=gold;xp+=e.boss?60:20;drops.push({x:e.x,z:e.z,kind:"gold",t:2});if(e.boss)dropGear(true)}
+    }
+    enemies=enemies.filter(e=>!e.dead);
+    effects.forEach(f=>f.t-=dt);effects=effects.filter(f=>f.t>0);
+    drops.forEach(d=>d.t-=dt);drops=drops.filter(d=>d.t>0);
+    if(xp>=60){xp-=60;S.gold+=10;toast("Combat mastery · +10 gold")}
+  }
+  cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.z+=(player.z+3.8-cam.z)*Math.min(1,dt*4.5);
+}
+function hud(){
+  const area=worldMode==="world"?worldRegion():`${zones[challenge][0]} · Room ${room}`;
+  $("areaName").textContent=area.toUpperCase();$("subHud").textContent=`Lv ${S.level} · ${S.gold+runGold} gold · ${heroes[S.hero].name}`;
+  $("hpFill").style.width=(Math.max(0,player.hp/maxHp())*100)+"%";$("stFill").style.width=player.stamina+"%";$("xpFill").style.width=(Math.min(1,xp/60)*100)+"%";
+  let obj=S.quest===0?"Speak with Elder Rowan":S.quest===1?"Find Scout Finn, then reach Crystal Cavern":S.quest===2?"Return to Elder Rowan":S.story<4?"Investigate the valley":"Explore, complete quests, and strengthen your gear";
+  $("objective").textContent="Objective: "+obj;
+  const label=worldMode!=="world"?(enemies.length?"Fight":"Next room"):near&&near.d<2.7?(near.type==="npc"?near.data[0]:near.type==="zone"?near.data[0]:"Open chest"):"USE";
+  $("interact").textContent=label.length>10?"USE":label.toUpperCase();
+  $("skill").textContent=player.skillCd>0?Math.ceil(player.skillCd):"SKILL";
+}
+function frame(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);hud();draw();requestAnimationFrame(frame)}
+if(migratedFrom)toast("Alpha 0.6 save migrated automatically",2800);
+mainMenu();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
