@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#071116">
-<title>Overdrive: Alpha 0.7</title>
+<title>Overdrive: Alpha 0.7.1</title>
 <style>
 :root{--safeT:max(12px,env(safe-area-inset-top));--safeB:max(12px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -23,7 +23,7 @@ body{touch-action:none}
 .fill{height:100%;width:100%;transition:width .1s linear}
 #hpFill{background:linear-gradient(90deg,#d84b51,#f08d71)}
 #stFill{background:linear-gradient(90deg,#4aa8d8,#73d5c1)}
-#xpFill{background:linear-gradient(90deg,#9b79e8,#d2adff)}
+#xpFill{background:linear-gradient(90deg,#35cfe3,#b8fff2);box-shadow:0 0 10px #63f2e888}
 #objective{position:fixed;top:calc(var(--safeT) + 72px);left:12px;max-width:72vw;background:rgba(5,15,19,.52);border:1px solid rgba(183,235,222,.14);border-radius:11px;padding:7px 9px;font-size:12px;color:#dcebe7;pointer-events:none}
 #toast{position:fixed;left:50%;top:18%;transform:translate(-50%,-10px);opacity:0;transition:.18s;background:rgba(6,16,21,.88);border:1px solid #b9e8dc44;border-radius:12px;padding:9px 13px;pointer-events:none;text-align:center;max-width:80vw}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -33,7 +33,7 @@ body{touch-action:none}
 #actionCluster{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(var(--safeB) + 16px);width:184px;height:184px;pointer-events:none}
 .ctrl{position:absolute;border:1px solid #c8ece03b;background:rgba(10,31,38,.72);backdrop-filter:blur(6px);color:#edf7f4;border-radius:50%;font-weight:750;text-shadow:0 1px 4px #000;box-shadow:0 5px 18px #0004;pointer-events:auto;touch-action:none}
 .ctrl:active{transform:scale(.94);background:rgba(24,64,72,.9)}
-#attack{width:78px;height:78px;right:0;bottom:0;font-size:15px;border-color:#f4c3a766;background:rgba(79,31,27,.76)}
+#attack{width:72px;height:72px;right:0;bottom:0;font-size:12px;border-color:#8debdc66;background:rgba(20,67,69,.80)}
 #dodge{width:58px;height:58px;right:83px;bottom:12px;font-size:12px}
 #skill{width:58px;height:58px;right:19px;bottom:88px;font-size:12px;border-color:#c6b3ff55;background:rgba(52,38,83,.76)}
 #interact{width:58px;height:58px;right:86px;bottom:80px;font-size:11px;border-color:#f4d58a55;background:rgba(68,55,24,.78)}
@@ -48,7 +48,7 @@ button{font:inherit}.btn{min-height:46px;border-radius:13px;border:1px solid #bc
 .quest{padding:10px 0;border-bottom:1px solid #ffffff12}.quest:last-child{border-bottom:0}.badge{display:inline-block;padding:3px 7px;border-radius:999px;background:#18373d;color:#aee4d7;font-size:11px;margin-left:6px}
 .gearRow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff10}.gearRow button{min-width:92px}
 .dialogName{font-size:12px;color:#8fd7c4;text-transform:uppercase;letter-spacing:.14em}.dialogText{font-size:18px;line-height:1.45;margin:10px 0 18px}
-.choiceGrid{display:grid;gap:8px}
+.choiceGrid{display:grid;gap:8px}.powerCard{display:block;width:100%;text-align:left;padding:14px;border-radius:14px;border:1px solid #9fe9da55;background:linear-gradient(135deg,#163840,#122830);color:#eefaf7}.powerCard b{display:block;font-size:16px;margin-bottom:4px}.powerCard span{display:block;color:#aed1c8;font-size:12px;line-height:1.35}
 input[type=range]{width:100%;touch-action:auto}textarea{width:100%;min-height:130px;background:#071116;color:#dff5ef;border:1px solid #8fc8ba44;border-radius:10px;padding:9px;user-select:text;-webkit-user-select:text;touch-action:auto}
 #deathFlash{position:fixed;inset:0;background:#9d1d2544;opacity:0;pointer-events:none}
 #titleSplash{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0}
@@ -63,9 +63,9 @@ input[type=range]{width:100%;touch-action:auto}textarea{width:100%;min-height:13
 <div id="hud">
   <div class="hudBox"><div id="areaName">OAKHAVEN</div><div id="subHud">Lv 1 · 0 gold</div></div>
   <div id="bars" class="hudBox">
-    <div class="bar"><div id="hpFill" class="fill"></div></div>
-    <div class="bar"><div id="stFill" class="fill"></div></div>
-    <div class="bar"><div id="xpFill" class="fill"></div></div>
+    <div style="font-size:9px;color:#d9ebe6">HP</div><div class="bar"><div id="hpFill" class="fill"></div></div>
+    <div style="font-size:9px;color:#d9ebe6">STAMINA</div><div class="bar"><div id="stFill" class="fill"></div></div>
+    <div style="font-size:9px;color:#8ff4e9">POWER SHARDS</div><div class="bar"><div id="xpFill" class="fill"></div></div>
   </div>
 </div>
 <div id="objective">Objective: Speak with Elder Rowan</div>
@@ -73,7 +73,7 @@ input[type=range]{width:100%;touch-action:auto}textarea{width:100%;min-height:13
 <div id="controls">
   <div id="joystick"><div id="stick"></div></div>
   <div id="actionCluster">
-    <button id="attack" class="ctrl">ATTACK</button>
+    <button id="attack" class="ctrl">AUTO ✓</button>
     <button id="dodge" class="ctrl">DODGE</button>
     <button id="skill" class="ctrl">SKILL</button>
     <button id="interact" class="ctrl">USE</button>
@@ -87,9 +87,9 @@ input[type=range]{width:100%;touch-action:auto}textarea{width:100%;min-height:13
 <script>
 (()=>{"use strict";
 const $=id=>document.getElementById(id),canvas=$("game"),gl=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:false});
-const SAVE_KEY="overdrive-valley070", CONTROL_KEY="overdrive-controls070";
-const legacyKeys=["overdrive-valley062","overdrive-valley06","overdrive-valley05","overdrive-valley04"];
-const fresh=()=>({version:70,gold:0,quest:0,power:0,armor:0,speed:0,clears:0,level:1,gear:[],equipped:{},quests:{},hero:0,chests:{},wins:{},visited:[],story:0,bosses:{},discovered:["Oakhaven"],kills:0});
+const SAVE_KEY="overdrive-valley071", CONTROL_KEY="overdrive-controls071";
+const legacyKeys=["overdrive-valley070","overdrive-valley062","overdrive-valley06","overdrive-valley05","overdrive-valley04"];
+const fresh=()=>({version:71,gold:0,quest:0,power:0,armor:0,speed:0,clears:0,level:1,gear:[],equipped:{},quests:{},hero:0,chests:{},wins:{},visited:[],story:0,bosses:{},discovered:["Oakhaven"],kills:0});
 let S=fresh(), migratedFrom="";
 try{
   const own=localStorage.getItem(SAVE_KEY);
@@ -127,10 +127,12 @@ const chestData=[["supply",1,9],["east",18,-12],["west",-23,13],["north",30,-16]
 let player={x:0,z:3,dir:0,hp:10,stamina:100,attackT:0,combo:0,comboWindow:0,invuln:0,dodgeT:0,skillCd:0,hitFlash:0};
 let cam={x:0,z:6},vel={x:0,z:0},input={x:0,y:0},joyId=null,joyOrigin={x:0,y:0};
 let worldMode="world",challenge=-1,room=0,enemies=[],projectiles=[],drops=[],effects=[],runGold=0,xp=0,last=0,paused=true,near=null,lastArea="",toastTimer=0;
-let timeOfDay=.26,combatLock=0;
+let timeOfDay=.26,combatLock=0,autoShot=0,autoFireEnabled=true,enemyUid=1,powerChoicePending=false;
+let runPowers={rapid:0,multi:0,pierce:0,power:0,frost:0,magnet:0,shield:0,vitality:0};
+const resetRunPowers=()=>{runPowers={rapid:0,multi:0,pierce:0,power:0,frost:0,magnet:0,shield:0,vitality:0};xp=0;powerChoicePending=false;autoShot=.15};
 
 const gearBonus=slot=>S.equipped[slot]===undefined?0:Math.floor(S.equipped[slot]/5)+1;
-const maxHp=()=>10+S.armor+heroes[S.hero].hp+gearBonus(1);
+const maxHp=()=>10+S.armor+heroes[S.hero].hp+gearBonus(1)+runPowers.vitality*2;
 const damage=()=>2+S.power+heroes[S.hero].damage+gearBonus(0);
 player.hp=maxHp();
 
@@ -142,7 +144,7 @@ function normalizeSave(){
   if(!S.wins)S.wins={};
   if(!Array.isArray(S.visited))S.visited=[];
   if(!Array.isArray(S.discovered))S.discovered=["Oakhaven"];
-  S.version=70;
+  S.version=71;
   if(!Number.isFinite(S.gold))S.gold=0;
   if(!Number.isFinite(S.level)||S.level<1)S.level=1;
 }
@@ -156,8 +158,8 @@ function b(label,call,cls=""){return `<button class="btn ${cls}" onclick="${call
 window.closePanel=closePanel;
 
 function mainMenu(){
-  openPanel(`<div class="eyebrow">Project Overdrive</div><h1>OVERDRIVE</h1><p class="muted">Alpha 0.7 · The Crystal Road</p>
-  <p>Explore Oakhaven, fight through the Whispering Woods, and descend into Crystal Cavern with active combat, dodge timing, loot, quests, and boss encounters.</p>
+  openPanel(`<div class="eyebrow">Project Overdrive</div><h1>OVERDRIVE</h1><p class="muted">Alpha 0.7.1 · Shardstorm</p>
+  <p>Explore Oakhaven, fight through the Whispering Woods, and descend into Crystal Cavern with auto-firing bow combat, collectible power shards, randomized run powers, dodge timing, loot, quests, and boss encounters.</p>
   <div class="menuGrid">
   ${b("Play / Resume","closePanel()","primary")}${b("Journal","journal()")}${b("Equipment","gearMenu()")}${b("Classes","classMenu()")}
   ${b("Upgrades","shop()")}${b("Controls & Save","controlsMenu()")}${b("World Map","mapMenu()")}${b("Heal & Return","returnVillage()","wide")}
@@ -207,8 +209,8 @@ function controlsMenu(){
   <p class="muted">The joystick appears where you touch in the lower-left/center area. The outer screen edges are ignored to avoid iPhone navigation gestures.</p>
   <label>Sensitivity <b id="senVal">${settings.sensitivity}%</b></label><input type="range" min="65" max="145" value="${settings.sensitivity}" oninput="settings.sensitivity=+this.value;senVal.textContent=this.value+'%';saveControls()">
   <label>Joystick travel <b id="traVal">${settings.travel}px</b></label><input type="range" min="24" max="52" value="${settings.travel}" oninput="settings.travel=+this.value;traVal.textContent=this.value+'px';saveControls()">
-  <label><input type="checkbox" ${settings.combatAssist?"checked":""} onchange="settings.combatAssist=this.checked?1:0;saveControls()"> Light combat aim assist</label>
-  <h3>Save transfer</h3><p class="muted">Alpha 0.7 automatically imports your Alpha 0.6.2 save on this same website. Use this box only for manual backup/transfer.</p>
+  <label><input type="checkbox" ${settings.combatAssist?"checked":""} onchange="settings.combatAssist=this.checked?1:0;saveControls()"> Light bow aim assist</label>
+  <h3>Save transfer</h3><p class="muted">Alpha 0.7.1 automatically imports your Alpha 0.7/0.6.2 save on this same website. Use this box only for manual backup/transfer.</p>
   <textarea id="transfer">${JSON.stringify(S)}</textarea>
   <div class="menuGrid">${b("Import Save","importSave()")}${b("Refresh Export","controlsMenu()")}${b("Back","mainMenu()","wide")}</div>`);
 }
@@ -221,7 +223,7 @@ function mapMenu(){
   <div class="menuGrid">${b("Back","mainMenu()","wide")}</div>`);
 }
 window.mapMenu=mapMenu;
-window.returnVillage=()=>{worldMode="world";challenge=-1;room=0;enemies=[];projectiles=[];drops=[];player.x=0;player.z=4;player.hp=maxHp();cam={x:0,z:8};closePanel();toast("Returned to Oakhaven")};
+window.returnVillage=()=>{worldMode="world";challenge=-1;room=0;enemies=[];projectiles=[];drops=[];resetRunPowers();player.x=0;player.z=4;player.hp=maxHp();cam={x:0,z:8};closePanel();toast("Returned to Oakhaven")};
 
 function speak(name,text,after="closePanel()"){
   openPanel(`<div class="dialogName">${name}</div><div class="dialogText">${text}</div><div class="menuGrid">${b("Continue",after,"primary wide")}</div>`);
@@ -272,7 +274,7 @@ function dropGear(force=false){
   if(!S.gear.includes(id)){S.gear.push(id);toast(`${rarities[tier]} ${itemNames[slot]} found!`,2400)}
 }
 function enterChallenge(i){
-  challenge=i;worldMode="challenge";room=1;runGold=0;xp=0;player.hp=maxHp();player.x=0;player.z=6;cam={x:0,z:9};projectiles=[];drops=[];spawnRoom();
+  challenge=i;worldMode="challenge";room=1;runGold=0;resetRunPowers();player.hp=maxHp();player.x=0;player.z=6;cam={x:0,z:9};projectiles=[];drops=[];spawnRoom();
   if(i===0){S.story=Math.max(S.story,3);if(!S.discovered.includes("Crystal Cavern"))S.discovered.push("Crystal Cavern");splash("CRYSTAL CAVERN","Something is moving below")}
   else splash(zones[i][0].toUpperCase(),"Challenge entered");
 }
@@ -293,31 +295,38 @@ function spawnRoom(){
 }
 function enemy(kind,x,z,boss=false){
   const ranged=kind.includes("mage"),wolf=kind==="wolf",hp=boss?36+challenge*5:ranged?10:wolf?8:7;
-  return {kind,x,z,hp,max:hp,boss,ranged,state:"chase",timer:Math.random()*.3,cd:.4+Math.random(),dir:0,flash:0,speed:wolf?2.35:ranged?1.15:1.65,dead:false};
+  return {uid:enemyUid++,kind,x,z,hp,max:hp,boss,ranged,state:"chase",timer:Math.random()*.3,cd:.4+Math.random(),dir:0,flash:0,slow:0,speed:wolf?2.35:ranged?1.15:1.65,dead:false};
 }
 function advanceChallenge(){
   if(room<3){room++;player.x=0;player.z=6;spawnRoom();toast(`Room ${room}`)}
   else{
     const bonus=50+challenge*10;S.gold+=runGold+bonus;S.clears++;S.level++;S.wins[challenge]=(S.wins[challenge]||0)+1;if(challenge===0&&S.quest===1)S.quest=2;dropGear(true);save();
-    worldMode="world";challenge=-1;room=0;player.x=9;player.z=-10;cam={x:9,z:-6};player.hp=maxHp();speak("SYSTEM",`Challenge complete. +${runGold+bonus} gold. Account level increased to ${S.level}.`,"closePanel()");
+    worldMode="world";challenge=-1;room=0;resetRunPowers();player.x=9;player.z=-10;cam={x:9,z:-6};player.hp=maxHp();speak("SYSTEM",`Challenge complete. +${runGold+bonus} gold. Account level increased to ${S.level}.`,"closePanel()");
   }
 }
-function playerAttack(){
-  if(paused)return;
-  if(player.attackT>0)return;
-  player.combo=player.comboWindow>0?(player.combo%3)+1:1;player.comboWindow=.55;player.attackT=.24;
-  const range=2.35+player.combo*.18,base=damage()+(player.combo===3?2:0);
-  let target=null,td=999;
-  for(const e of enemies){
-    const dx=e.x-player.x,dz=e.z-player.z,d=Math.hypot(dx,dz);if(d>range)continue;
-    const ang=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(ang-player.dir),Math.cos(ang-player.dir));
-    if(Math.abs(diff)<1.35&&d<td){target=e;td=d}
+function nearestEnemy(maxRange=10){
+  let best=null,bd=maxRange;
+  for(const e of enemies){if(e.dead)continue;const d=Math.hypot(e.x-player.x,e.z-player.z);if(d<bd){best=e;bd=d}}
+  return best;
+}
+function fireBow(){
+  if(paused||worldMode!=="challenge"||!autoFireEnabled)return;
+  const target=nearestEnemy(10.5);if(!target)return;
+  const dx=target.x-player.x,dz=target.z-player.z,d=Math.hypot(dx,dz)||1;
+  const baseAng=Math.atan2(dx,dz);player.dir=baseAng;player.attackT=.16;
+  const arrows=1+runPowers.multi,spread=.12;
+  for(let i=0;i<arrows;i++){
+    const off=(i-(arrows-1)/2)*spread,ang=baseAng+off;
+    projectiles.push({x:player.x+Math.sin(ang)*.5,z:player.z+Math.cos(ang)*.5,vx:Math.sin(ang)*12.5,vz:Math.cos(ang)*12.5,t:1.25,player:true,dmg:damage()+runPowers.power*2,pierce:runPowers.pierce,lastHit:0,frost:runPowers.frost});
   }
-  if(target&&settings.combatAssist){player.dir=Math.atan2(target.x-player.x,target.z-player.z)}
-  for(const e of enemies){
-    const dx=e.x-player.x,dz=e.z-player.z,d=Math.hypot(dx,dz);if(d>range)continue;
-    const ang=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(ang-player.dir),Math.cos(ang-player.dir));
-    if(Math.abs(diff)<1.25){e.hp-=base;e.flash=.14;effects.push({type:"slash",x:e.x,z:e.z,t:.18})}
+  effects.push({type:"bow",x:player.x,z:player.z,t:.12});
+}
+function autoBowUpdate(dt){
+  if(worldMode!=="challenge"||paused||!autoFireEnabled)return;
+  autoShot-=dt;
+  if(autoShot<=0&&nearestEnemy(10.5)){
+    fireBow();
+    autoShot=Math.max(.22,.72-runPowers.rapid*.10);
   }
 }
 function dodge(){
@@ -337,7 +346,7 @@ function skill(){
   else if(S.hero===2){for(let a=-.35;a<=.35;a+=.175)projectiles.push({x:player.x,z:player.z,vx:Math.sin(player.dir+a)*10,vz:Math.cos(player.dir+a)*10,t:1.1,player:true,dmg:damage()+2})}
   else{player.stamina=Math.min(100,player.stamina+45);player.hp=Math.min(maxHp(),player.hp+2);for(const e of enemies)if(Math.hypot(e.x-player.x,e.z-player.z)<4)e.hp-=damage()+1;effects.push({type:"spirit",x:player.x,z:player.z,t:.8})}
 }
-$("attack").addEventListener("pointerdown",e=>{e.preventDefault();playerAttack()});
+$("attack").addEventListener("pointerdown",e=>{e.preventDefault();autoFireEnabled=!autoFireEnabled;toast(autoFireEnabled?"Auto-fire enabled":"Auto-fire paused");});
 $("dodge").addEventListener("pointerdown",e=>{e.preventDefault();dodge()});
 $("skill").addEventListener("pointerdown",e=>{e.preventDefault();skill()});
 $("interact").addEventListener("pointerdown",e=>{e.preventDefault();interact()});
@@ -381,8 +390,12 @@ function person(x,z,col,dir=0,weapon=true,attack=0){
   const step=Math.sin(performance.now()*.012+(x-z))*0.16;
   box(x-.18,0,z+.08+step,.18,.44,.22,[.13,.17,.19]);box(x+.18,0,z-.08-step,.18,.44,.22,[.13,.17,.19]);
   if(weapon){
-    const reach=attack>0?1.0:.55,ang=dir+(attack>0?.8:0),wx=x+Math.sin(ang)*reach,wz=z+Math.cos(ang)*reach;
-    box(wx,.65,wz,.10,.12,1.0,[.70,.82,.83],1.15);
+    const reach=.52,ang=dir,wx=x+Math.sin(ang)*reach,wz=z+Math.cos(ang)*reach;
+    // compact stylized bow held in front of the player
+    box(wx,.54,wz,.10,.76,.12,[.48,.28,.12],1.08);
+    box(wx,.83,wz,.28,.08,.10,[.72,.50,.24],1.05);
+    box(wx,.28,wz,.28,.08,.10,[.72,.50,.24],1.05);
+    if(attack>0)box(x+Math.sin(ang)*.82,.62,z+Math.cos(ang)*.82,.07,.07,.56,[.82,.90,.82],1.25);
   }
 }
 function tree(x,z,s=1){
@@ -459,13 +472,21 @@ function drawChallenge(){
     if(e.state==="windup")box(e.x,-.03,e.z,e.boss?2.7:1.6,.05,e.boss?2.7:1.6,[.78,.16,.13],1.2);
     const pct=Math.max(0,e.hp/e.max);box(e.x,e.boss?2.1:1.05,e.z,1.3,.08,.12,[.12,.08,.08]);box(e.x-(1.3*(1-pct))/2,e.boss?2.11:1.06,e.z-.01,1.3*pct,.08,.13,[.78,.18,.22],1.1);
   }
-  for(const p of projectiles)box(p.x,.55,p.z,.18,.18,.18,p.player?[.42,.88,1]:[1,.30,.18],1.3);
-  for(const d of drops)box(d.x,.15,d.z,.3,.3,.3,d.kind==="gold"?[.95,.70,.14]:[.42,.88,.86],1.25);
+  for(const p of projectiles){
+    if(p.player){const horiz=Math.abs(p.vx)>Math.abs(p.vz);box(p.x,.56,p.z,horiz?.62:.10,.08,horiz?.10:.62,[.86,.75,.38],1.28);box(p.x,.56,p.z,.08,.08,.08,[.35,.82,.75],1.35)}
+    else box(p.x,.55,p.z,.18,.18,.18,[1,.30,.18],1.3);
+  }
+  for(const d of drops){
+    const pulse=1+Math.sin(performance.now()*.01+d.x)*.18;
+    box(d.x,.12,d.z,.34*pulse,.50*pulse,.34*pulse,d.kind==="shard"?[.25,.95,.88]:[.95,.70,.14],1.45);
+    if(d.kind==="shard")box(d.x,.50,d.z,.16,.26,.16,[.70,1,.96],1.55);
+  }
   for(const fx of effects){
     if(fx.type==="nova")box(fx.x,-.02,fx.z,6*(1-fx.t/.65)+.8,.04,6*(1-fx.t/.65)+.8,[.40,.62,.95],1.25);
     if(fx.type==="slash")box(fx.x,.55,fx.z,.8,.08,.8,[.90,.95,1],1.35);
     if(fx.type==="dust")box(fx.x,.02,fx.z,1.2,.06,1.2,[.52,.46,.36]);
     if(fx.type==="spirit")box(fx.x,.05,fx.z,4*(1-fx.t/.8)+.8,.06,4*(1-fx.t/.8)+.8,[.78,.68,1],1.3);
+    if(fx.type==="bow")box(fx.x,.58,fx.z,.9,.04,.9,[.55,.90,.82],1.25);
   }
 }
 function draw(){
@@ -479,25 +500,64 @@ function hurtPlayer(amount){
   if(player.invuln>0)return;
   player.hp-=amount;player.invuln=.52;player.hitFlash=.22;$("deathFlash").style.opacity=".7";setTimeout(()=>$("deathFlash").style.opacity="0",120);
   if(player.hp<=0){
-    S.gold+=Math.floor(runGold/2);save();worldMode="world";challenge=-1;enemies=[];projectiles=[];player.x=0;player.z=4;player.hp=maxHp();cam={x:0,z:8};speak("SYSTEM","You were knocked out. Fern found you on the road and brought you back to Oakhaven. Half of your dungeon gold was recovered.","closePanel()");
+    S.gold+=Math.floor(runGold/2);save();worldMode="world";challenge=-1;enemies=[];projectiles=[];resetRunPowers();player.x=0;player.z=4;player.hp=maxHp();cam={x:0,z:8};speak("SYSTEM","You were knocked out. Fern found you on the road and brought you back to Oakhaven. Half of your dungeon gold was recovered.","closePanel()");
   }
 }
 function enemyUpdate(e,dt){
-  e.flash=Math.max(0,e.flash-dt);e.cd-=dt;e.timer-=dt;
+  e.flash=Math.max(0,e.flash-dt);e.slow=Math.max(0,e.slow-dt);e.cd-=dt;e.timer-=dt;
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz)||.001;e.dir=Math.atan2(dx,dz);
   if(e.state==="windup"){
     if(e.timer<=0){
       if(e.ranged){projectiles.push({x:e.x,z:e.z,vx:dx/d*5.5,vz:dz/d*5.5,t:2.2,player:false,dmg:e.boss?2:1})}
-      else if(d<(e.boss?2.2:1.35))hurtPlayer(e.boss?2:1);
+      else if(d<(e.boss?2.2:1.35)){if(runPowers.shield>0){runPowers.shield--;toast("Shield blocked the hit",650)}else hurtPlayer(e.boss?2:1);}
       e.state="recover";e.timer=e.boss?.75:.45;
     }
     return;
   }
   if(e.state==="recover"){if(e.timer<=0){e.state="chase";e.cd=.45+Math.random()*.45}return}
   const desired=e.ranged?4.3:1.0;
-  if(d>desired+.4){e.x+=dx/d*e.speed*dt;e.z+=dz/d*e.speed*dt}
-  else if(e.ranged&&d<3.1){e.x-=dx/d*e.speed*.6*dt;e.z-=dz/d*e.speed*.6*dt}
+  const slowMul=e.slow>0?.58:1;
+  if(d>desired+.4){e.x+=dx/d*e.speed*slowMul*dt;e.z+=dz/d*e.speed*slowMul*dt}
+  else if(e.ranged&&d<3.1){e.x-=dx/d*e.speed*.6*slowMul*dt;e.z-=dz/d*e.speed*.6*slowMul*dt}
   if(e.cd<=0&&d<(e.ranged?7:e.boss?2.4:1.55)){e.state="windup";e.timer=e.boss?.72:e.ranged?.62:.48}
+}
+const POWER_POOL=[
+  ["rapid","Quickdraw","Bow fires 15% faster."],
+  ["multi","Split Shot","Fire one additional arrow each volley."],
+  ["pierce","Piercing Tips","Arrows pass through one additional enemy."],
+  ["power","Heavy Arrows","Each arrow deals +2 damage."],
+  ["frost","Frost Fletching","Arrows slow enemies for 1.4 seconds."],
+  ["magnet","Shard Magnet","Power shards pull toward you from farther away."],
+  ["shield","Guardian Shards","Gain two shields that block enemy hits."],
+  ["vitality","Vital Surge","Gain +2 max HP and heal 3 HP."]
+];
+function powerLevel(id){return runPowers[id]||0}
+function showPowerChoice(){
+  if(powerChoicePending)return;powerChoicePending=true;
+  const opts=[...POWER_POOL].sort(()=>Math.random()-.5).slice(0,3);
+  openPanel(`<div class="eyebrow">Power meter full</div><h2>Choose a new power</h2><p class="muted">Collected shards have crystallized into a temporary dungeon power.</p><div class="choiceGrid">${opts.map(o=>`<button class="powerCard" onclick="choosePower('${o[0]}')"><b>${o[1]} ${powerLevel(o[0])?`· Lv ${powerLevel(o[0])+1}`:""}</b><span>${o[2]}</span></button>`).join("")}</div>`);
+}
+window.choosePower=id=>{
+  runPowers[id]=(runPowers[id]||0)+1;
+  if(id==="shield")runPowers.shield+=1; // first level grants 2 total blocks, later levels add 2
+  if(id==="vitality")player.hp=Math.min(maxHp(),player.hp+3);
+  powerChoicePending=false;closePanel();toast("Power acquired");
+  if(xp>=100){xp-=100;setTimeout(showPowerChoice,120)}
+};
+function collectDrops(dt){
+  const baseRadius=1.0+runPowers.magnet*.65;
+  for(const d of drops){
+    d.t-=dt;const dx=player.x-d.x,dz=player.z-d.z,dist=Math.hypot(dx,dz)||.001;
+    if(d.kind==="shard"&&dist<baseRadius+2.2){const pull=(1.4+runPowers.magnet*.7)*dt;if(dist>.45){d.x+=dx/dist*pull;d.z+=dz/dist*pull}}
+    if(dist<baseRadius){
+      d.collected=true;
+      if(d.kind==="shard"){
+        xp=Math.min(199,xp+d.value);toast(`Power shard +${d.value}`,650);
+      }else runGold+=d.value||1;
+    }
+  }
+  drops=drops.filter(d=>!d.collected&&d.t>0);
+  if(xp>=100&&!powerChoicePending){xp-=100;showPowerChoice()}
 }
 function update(dt){
   if(paused)return;
@@ -516,32 +576,31 @@ function update(dt){
     for(const p of projectiles){
       p.x+=p.vx*dt;p.z+=p.vz*dt;p.t-=dt;
       if(p.player){
-        for(const e of enemies){if(e.dead)continue;if(Math.hypot(e.x-p.x,e.z-p.z)<.55){e.hp-=p.dmg;e.flash=.12;p.t=0;break}}
-      }else if(Math.hypot(player.x-p.x,player.z-p.z)<.55){hurtPlayer(p.dmg);p.t=0}
+        for(const e of enemies){if(e.dead||p.lastHit===e.uid)continue;if(Math.hypot(e.x-p.x,e.z-p.z)<.58){e.hp-=p.dmg;e.flash=.12;if(p.frost)e.slow=1.4;p.lastHit=e.uid;if(p.pierce>0)p.pierce--;else p.t=0;break}}
+      }else if(Math.hypot(player.x-p.x,player.z-p.z)<.55){if(runPowers.shield>0){runPowers.shield--;toast("Shield blocked the hit",650)}else hurtPlayer(p.dmg);p.t=0}
     }
     projectiles=projectiles.filter(p=>p.t>0);
     for(const e of enemies){
-      if(e.hp<=0&&!e.dead){e.dead=true;S.kills++;const gold=e.boss?28:5+(Math.random()*4|0);runGold+=gold;xp+=e.boss?60:20;drops.push({x:e.x,z:e.z,kind:"gold",t:2});if(e.boss)dropGear(true)}
+      if(e.hp<=0&&!e.dead){e.dead=true;S.kills++;const gold=e.boss?28:5+(Math.random()*4|0);runGold+=gold;drops.push({x:e.x,z:e.z,kind:"shard",value:e.boss?45:25,t:14});if(e.boss){drops.push({x:e.x+.5,z:e.z-.3,kind:"shard",value:35,t:14});dropGear(true)}}
     }
     enemies=enemies.filter(e=>!e.dead);
     effects.forEach(f=>f.t-=dt);effects=effects.filter(f=>f.t>0);
-    drops.forEach(d=>d.t-=dt);drops=drops.filter(d=>d.t>0);
-    if(xp>=60){xp-=60;S.gold+=10;toast("Combat mastery · +10 gold")}
+    collectDrops(dt);autoBowUpdate(dt);
   }
   cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.z+=(player.z+3.8-cam.z)*Math.min(1,dt*4.5);
 }
 function hud(){
   const area=worldMode==="world"?worldRegion():`${zones[challenge][0]} · Room ${room}`;
   $("areaName").textContent=area.toUpperCase();$("subHud").textContent=`Lv ${S.level} · ${S.gold+runGold} gold · ${heroes[S.hero].name}`;
-  $("hpFill").style.width=(Math.max(0,player.hp/maxHp())*100)+"%";$("stFill").style.width=player.stamina+"%";$("xpFill").style.width=(Math.min(1,xp/60)*100)+"%";
+  $("hpFill").style.width=(Math.max(0,player.hp/maxHp())*100)+"%";$("stFill").style.width=player.stamina+"%";$("xpFill").style.width=(Math.min(1,xp/100)*100)+"%";
   let obj=S.quest===0?"Speak with Elder Rowan":S.quest===1?"Find Scout Finn, then reach Crystal Cavern":S.quest===2?"Return to Elder Rowan":S.story<4?"Investigate the valley":"Explore, complete quests, and strengthen your gear";
   $("objective").textContent="Objective: "+obj;
   const label=worldMode!=="world"?(enemies.length?"Fight":"Next room"):near&&near.d<2.7?(near.type==="npc"?near.data[0]:near.type==="zone"?near.data[0]:"Open chest"):"USE";
   $("interact").textContent=label.length>10?"USE":label.toUpperCase();
-  $("skill").textContent=player.skillCd>0?Math.ceil(player.skillCd):"SKILL";
+  $("skill").textContent=player.skillCd>0?Math.ceil(player.skillCd):"SKILL";$("attack").textContent=autoFireEnabled?"AUTO ✓":"AUTO ×";
 }
 function frame(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);hud();draw();requestAnimationFrame(frame)}
-if(migratedFrom)toast("Alpha 0.6 save migrated automatically",2800);
+if(migratedFrom)toast("Previous Overdrive save migrated automatically",2800);
 mainMenu();requestAnimationFrame(frame);
 })();
 </script>
